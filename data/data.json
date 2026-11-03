@@ -273,7 +273,131 @@
       }
     },
     {
-      "id": 5,
+      "id": 3,
+      "slug": "triageforge-autonomous-ai-support",
+      "thumbnail": "/projects/triageforge.png",
+      "title": "TriageForge",
+      "category": "Autonomous AI Agent & Support Triage Platform",
+      "tagline": "Autonomous AI support ticket triage platform powered by LangGraph, live SSE telemetry, and an industrial Brutalist dashboard",
+      "links": {
+        "live": "https://triageforgefrontend.vercel.app/",
+        "github": {
+          "frontend": "https://github.com/Anthic/TriageForge",
+          "backend": "https://github.com/Anthic/TriageForge",
+          "agent": "https://github.com/Anthic/TriageForge"
+        }
+      },
+      "role": "AI Systems & Full Stack Engineer",
+      "caseStudy": {
+        "overview": "TriageForge is an enterprise-ready autonomous AI support ticket triage system engineered to eliminate tier-1 ticket bottlenecks. Powered by a cyclic LangGraph state machine, a hardened FastAPI backend, and an industrial Brutalist Next.js dashboard, the system inspects incoming customer queries, executes external data verification tools within deterministic budget limits, streams real-time reasoning telemetry via Server-Sent Events (SSE), and synthesizes fact-grounded response drafts with automated customer mood detection.",
+        "problem": "Modern customer support teams struggle with high ticket volumes, sluggish resolution times, and the unreliability of generic LLM chatbots that hallucinate policies, leak sensitive internals, or make unauthorized commitments. Support teams require an autonomous agent that operates within verifiable system bounds, executes tools safely, provides complete operator observability, and adapts response tone to customer emotional states.",
+        "responsibilities": [
+          "Designing and compiling the LangGraph StateGraph agentic workflow",
+          "Building the asynchronous FastAPI backend and SSE streaming pipeline",
+          "Implementing prompt-injection argument defense and tool execution limits",
+          "Developing deterministic fact-validation and customer mood detection policies",
+          "Creating the industrial Brutalist UI and design system in Next.js 16",
+          "Configuring granular CORS policies for local ports and dynamic Vercel deployments",
+          "Authoring automated test suites with pytest covering policies, store, and CORS",
+          "Writing technical documentation and environment setup specifications"
+        ],
+        "solutionApproach": {
+          "agenticWorkflow": [
+            "StateGraph initiates with ticket context and customer text",
+            "agent_node invokes Groq LLM to analyze query and decide tool calls",
+            "tool_node enforces call budget and validates arguments against ticket metadata",
+            "Graph conditionally loops until data gathering concludes or budget exhausts",
+            "finalize_node evaluates fact grounding and synthesizes final triage output"
+          ],
+          "backendFlow": [
+            "FastAPI receives incoming triage requests via HTTP POST",
+            "SlowAPI rate limiter guards against brute-force or denial-of-service attempts",
+            "Async event generator bridges LangGraph state updates into SSE frames",
+            "Deterministic exception handlers translate faults into standard error envelopes",
+            "Thread-safe in-memory TicketStore maintains ticket state transitions"
+          ],
+          "frontendFlow": [
+            "Next.js App Router renders high-contrast brutalist ticket queue",
+            "Operator triggers triage stream with persistent lifecycle abort safety",
+            "ReadableStream consumer decodes SSE chunks and dispatches trace cards",
+            "Live telemetry highlights agent reasoning, tool payloads, and duration metrics",
+            "Operator reviews customer mood badge and switches response tones with 1-click clipboard copy"
+          ]
+        },
+        "techStack": {
+          "agent": [
+            "LangGraph",
+            "LangChain Core",
+            "LangChain Groq",
+            "Groq Cloud LPU (GPT-OSS-20B / 120B)",
+            "Pydantic v2"
+          ],
+          "backend": [
+            "Python 3.12+",
+            "FastAPI",
+            "Uvicorn",
+            "Starlette",
+            "SlowAPI",
+            "Pydantic Settings",
+            "Server-Sent Events (SSE)",
+            "Pytest",
+            "HTTPX"
+          ],
+          "frontend": [
+            "Next.js 16 (App Router)",
+            "React 19",
+            "TypeScript",
+            "Tailwind CSS",
+            "Space Mono Font",
+            "Custom SVG Vector Iconography"
+          ]
+        },
+        "keyFeatures": [
+          {
+            "name": "Autonomous Cyclic Agent Graph",
+            "description": "StateGraph state machine managing iterative reasoning, conditional branching, and tool execution."
+          },
+          {
+            "name": "Real-Time SSE Telemetry Streaming",
+            "description": "Live HTTP streaming emitting timestamped reasoning steps, tool inputs, and raw outputs directly to the dashboard."
+          },
+          {
+            "name": "Fact-Grounded Output Policy",
+            "description": "Deterministic safety layer preventing hallucinations regarding shipping, tier perks, or unverified claims."
+          },
+          {
+            "name": "Customer Mood Detection & 1-Click Tone Switcher",
+            "description": "Sentiment analysis mapping customer emotional state to tailored Empathetic, Concise, and Professional drafts."
+          },
+          {
+            "name": "Strict Tool Call Budget & Validation",
+            "description": "Hardware and budget limits (max 3 calls) with metadata cross-referencing to block prompt-injection attacks."
+          },
+          {
+            "name": "Industrial Brutalist Design System",
+            "description": "High-contrast palette (#FFF8E7, #000000), zero border radius, Space Mono typography, and bespoke micro-loaders."
+          }
+        ],
+        "security": [
+          "Prompt-Injection Argument Defense",
+          "Deterministic Tool Execution Limits (Max 3 calls)",
+          "Strict Output Policy Preventing Hallucinations",
+          "IP-Based Rate Limiting via SlowAPI",
+          "Granular CORS Policy with Vercel Dynamic Regex",
+          "Sanitized JSON Error Envelopes"
+        ],
+        "performanceOptimizations": [
+          "Ultra-low latency inference via Groq LPU (~1-2s total triage)",
+          "Non-blocking asynchronous SSE event dispatching",
+          "Modular typography scale (11px to 36px) with zero layout shifts",
+          "Thread-safe in-memory ticket cache with zero database latency",
+          "Bespoke lightweight CSS loaders replacing heavy animation libraries"
+        ],
+        "outcome": "Engineered and delivered a fully functional, production-ready autonomous support triage engine that executes deterministic multi-step reasoning in under 2 seconds, enforces strict security boundaries against hallucinations, and provides complete operator visibility through an authentic Brutalist interface."
+      }
+    },
+    {
+      "id": 4,
       "slug": "greenfields-hairapetyan",
       "thumbnail": "/projects/greenfields-hairapetyan.png",
       "title": "Greenfields (Hairapetyan)",
@@ -447,7 +571,7 @@
       }
     },
     {
-      "id": 4,
+      "id": 5,
       "slug": "healthy-home-jkurzweil",
       "thumbnail": "/projects/healthy-home-jkurzweil.png",
       "title": "Healthy Home (J. Kurzweil Platform)",
@@ -579,7 +703,7 @@
       }
     },
     {
-      "id": 3,
+      "id": 6,
       "slug": "atlas-ai-mars",
       "thumbnail": "/projects/atlash.ai.png",
       "title": "Atlas.AI — Production-Grade Multi-Agent Research System (MARS)",
@@ -880,14 +1004,14 @@
       }
     },
     {
-      "id": 6,
+      "id": 7,
       "slug": "prime-luxury",
       "thumbnail": "/projects/prime-luxury.png",
       "title": "Prime Luxury (Raj Prime Luxury)",
       "category": "Real Estate Platform",
       "tagline": "Premium real estate platform for luxury residential & commercial properties",
       "links": {
-        "live": "http://200.234.47.131:3058/",
+        "live": "https://primeluxurypropertiesdubai.com",
         "github": {
           "frontend": null,
           "backend": null,
@@ -1045,7 +1169,7 @@
       }
     },
     {
-      "id": 7,
+      "id": 8,
       "slug": "studio-butterfly-support",
       "thumbnail": "/projects/studio-butterfly-support.png",
       "title": "Studio Butterfly AI Support Agent",
@@ -1145,7 +1269,7 @@
       }
     },
     {
-      "id": 8,
+      "id": 9,
       "slug": "expresur",
       "thumbnail": "/projects/expresur.png",
       "title": "Expresur (XXMartiz Logistics Platform)",
@@ -1241,7 +1365,7 @@
       }
     },
     {
-      "id": 9,
+      "id": 10,
       "slug": "ai-career-assistant-rag",
       "thumbnail": "/projects/ai-career-assistant-rag.png",
       "title": "AI Career Assistant (RAG + LLM Platform)",
@@ -1345,7 +1469,7 @@
       }
     },
     {
-      "id": 10,
+      "id": 11,
       "slug": "covid19-vaccine-side-effect-prediction",
       "thumbnail": "/projects/covid19.png",
       "title": "COVID-19 Vaccine Side Effect Prediction Platform",
@@ -1465,7 +1589,7 @@
       }
     },
     {
-      "id": 11,
+      "id": 12,
       "slug": "puropalma",
       "thumbnail": "/projects/puropalma.png",
       "title": "PuroPalma",
@@ -1582,7 +1706,7 @@
       }
     },
     {
-      "id": 12,
+      "id": 13,
       "slug": "k72-website-clone",
       "thumbnail": "/projects/k72-website-clone.png",
       "title": "K72 Website Clone",
@@ -1681,7 +1805,7 @@
       }
     },
     {
-      "id": 13,
+      "id": 14,
       "slug": "maternal-mental-health-ml",
       "thumbnail": "/projects/feature_importance_RF.png",
       "title": "Predictive Analytics for Maternal Mental Health Using Machine Learning (BDHS 2022)",
@@ -1778,7 +1902,7 @@
       }
     },
     {
-      "id": 14,
+      "id": 15,
       "slug": "covid19-vaccine-side-effect-prediction-ml",
       "thumbnail": "/projects/covid19(ml).png",
       "title": "COVID-19 Vaccine Side Effect Prediction Using Machine Learning",
