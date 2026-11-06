@@ -6,7 +6,6 @@ import {
   Send,
   Minus,
   MessageSquareQuote,
-  CheckCircle2,
   Calendar,
   Sparkles,
   Zap,
@@ -25,8 +24,17 @@ interface Message {
   timestamp: string;
   toolCall?: {
     tool: string;
-    args?: any;
   };
+}
+
+declare global {
+  interface Window {
+    turnstile?: {
+      render: (container: HTMLElement, options: Record<string, unknown>) => string;
+      reset: (widgetId?: string) => void;
+      remove: (widgetId: string) => void;
+    };
+  }
 }
 
 const STARTER_PROMPTS = [
@@ -48,7 +56,11 @@ const STARTER_PROMPTS = [
   },
 ];
 
-const API_BASE = process.env.NEXT_PUBLIC_AI_AGENT_API_URL || "http://localhost:4000";
+const API_BASE = (
+  process.env.NEXT_PUBLIC_AI_AGENT_API_URL ||
+  (process.env.NODE_ENV === "development" ? "http://localhost:4000" : "")
+).replace(/\/$/, "");
+const TURNSTILE_SITE_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY || "";
 
 export default function AiAssistantWidget() {
   const [isOpen, setIsOpen] = useState(false);
@@ -57,8 +69,9 @@ export default function AiAssistantWidget() {
   const [inputText, setInputText] = useState("");
   const [isStreaming, setIsStreaming] = useState(false);
   const [activeTool, setActiveTool] = useState<string | null>(null);
-  const [sessionId, setSessionId] = useState<string>("");
   const [showSuggestions, setShowSuggestions] = useState(true);
+  const [turnstileToken, setTurnstileToken] = useState("");
+  const [turnstileMessage, setTurnstileMessage] = useState("");
 
   const [messages, setMessages] = useState<Message[]>([
     {
@@ -71,6 +84,48 @@ export default function AiAssistantWidget() {
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const chatCardRef = useRef<HTMLDivElement>(null);
+  const sessionIdRef = useRef("");
+  const turnstileContainerRef = useRef<HTMLDivElement>(null);
+  const turnstileWidgetIdRef = useRef<string>("");
+  const accumulatedTextRef = useRef("");
+
+  useEffect(() => {
+    if (!isOpen || !TURNSTILE_SITE_KEY || !turnstileContainerRef.current) return;
+
+    const renderWidget = () => {
+      if (!window.turnstile || !turnstileContainerRef.current || turnstileWidgetIdRef.current) return;
+      turnstileWidgetIdRef.current = window.turnstile.render(turnstileContainerRef.current, {
+        sitekey: TURNSTILE_SITE_KEY,
+        callback: (token: string) => setTurnstileToken(token),
+        "expired-callback": () => setTurnstileToken(""),
+        "error-callback": () => setTurnstileToken(""),
+      });
+    };
+
+    const existingScript = document.getElementById("cloudflare-turnstile-script") as HTMLScriptElement | null;
+    if (window.turnstile) {
+      renderWidget();
+    } else if (existingScript) {
+      existingScript.addEventListener("load", renderWidget);
+    } else {
+      const script = document.createElement("script");
+      script.id = "cloudflare-turnstile-script";
+      script.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+      script.async = true;
+      script.defer = true;
+      script.addEventListener("load", renderWidget);
+      document.head.appendChild(script);
+    }
+
+    return () => {
+      const script = document.getElementById("cloudflare-turnstile-script");
+      script?.removeEventListener("load", renderWidget);
+      if (turnstileWidgetIdRef.current && window.turnstile) {
+        window.turnstile.remove(turnstileWidgetIdRef.current);
+        turnstileWidgetIdRef.current = "";
+      }
+    };
+  }, [isOpen]);
 
   // 1. Initialize persistent Session ID & Referral Tracking on mount
   useEffect(() => {
@@ -79,12 +134,12 @@ export default function AiAssistantWidget() {
       sid = "session_" + Math.random().toString(36).substring(2, 9) + Date.now().toString(36);
       localStorage.setItem("anthic_ai_session_id", sid);
     }
-    setSessionId(sid);
+    sessionIdRef.current = sid;
 
     // Track ?ref= campaign if present
     const params = new URLSearchParams(window.location.search);
     const ref = params.get("ref");
-    if (ref) {
+    if (ref && API_BASE) {
       fetch(`${API_BASE}/api/track`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -124,12 +179,26 @@ export default function AiAssistantWidget() {
   const handleSendMessage = async (textToSend?: string) => {
     const text = (textToSend || inputText).trim();
     if (!text || isStreaming) return;
+    if (!API_BASE) {
+      setMessages((prev) => [...prev, {
+        id: Date.now().toString(),
+        sender: "agent",
+        text: "The AI service is not configured yet. Please contact Anthic directly at anthickumarsingh2@gmail.com.",
+        timestamp: "Just now",
+      }]);
+      return;
+    }
+    if (TURNSTILE_SITE_KEY && !turnstileToken) {
+      setTurnstileMessage("Please complete the verification before sending your message.");
+      return;
+    }
+    setTurnstileMessage("");
 
     // Hide suggestions once user has interacted
     setShowSuggestions(false);
 
-    const userMsgId = Date.now().toString();
-    const assistantMsgId = (Date.now() + 1).toString();
+    const userMsgId = `${sessionIdRef.current}-${messages.length}`;
+    const assistantMsgId = `${userMsgId}-assistant`;
 
     // Append user message and placeholder for assistant
     setMessages((prev) => [
@@ -161,7 +230,8 @@ export default function AiAssistantWidget() {
         },
         body: JSON.stringify({
           message: text,
-          sessionId: sessionId || "default-session",
+          sessionId: sessionIdRef.current || "default-session",
+          ...(turnstileToken ? { turnstileToken } : {}),
         }),
       });
 
@@ -175,68 +245,67 @@ export default function AiAssistantWidget() {
 
       const reader = response.body.getReader();
       const decoder = new TextDecoder();
-      let accumulatedText = "";
+      accumulatedTextRef.current = "";
+      let buffer = "";
+
+      const handleEvent = (eventText: string) => {
+        for (const line of eventText.split(/\r?\n/)) {
+          if (!line.startsWith("data:")) continue;
+          const jsonPayload = line.slice(5).trim();
+          if (!jsonPayload) continue;
+          try {
+            const data = JSON.parse(jsonPayload);
+            if (data.type === "tool_call") {
+              setActiveTool(data.tool);
+              setMessages((prev) => prev.map((m) => m.id === assistantMsgId
+                ? { ...m, toolCall: { tool: data.tool } }
+                : m));
+            }
+            if (data.text) {
+              accumulatedTextRef.current += data.text;
+              setMessages((prev) => prev.map((m) => m.id === assistantMsgId
+                ? { ...m, text: accumulatedTextRef.current }
+                : m));
+            }
+            if (data.done) {
+              setActiveTool(null);
+              setMessages((prev) => prev.map((m) => {
+                if (m.id !== assistantMsgId) return m;
+                const message = { ...m };
+                delete message.toolCall;
+                return message;
+              }));
+            }
+            if (data.error) {
+              accumulatedTextRef.current += `\n[Notice: ${data.error}]`;
+              setMessages((prev) => prev.map((m) => m.id === assistantMsgId
+                ? { ...m, text: accumulatedTextRef.current }
+                : m));
+            }
+          } catch {
+            // Ignore malformed events; the next complete event can still be processed.
+          }
+        }
+      };
 
       while (true) {
         const { value, done } = await reader.read();
-        if (done) break;
-
-        const rawChunk = decoder.decode(value, { stream: true });
-        const lines = rawChunk.split("\n");
-
-        for (const line of lines) {
-          const trimmed = line.trim();
-          if (!trimmed.startsWith("data:")) continue;
-
-          const jsonPayload = trimmed.replace(/^data:\s*/, "");
-          if (!jsonPayload) continue;
-
-          try {
-            const data = JSON.parse(jsonPayload);
-
-            // Handle Tool Call Events
-            if (data.type === "tool_call") {
-              setActiveTool(data.tool);
-              setMessages((prev) =>
-                prev.map((m) =>
-                  m.id === assistantMsgId
-                    ? { ...m, toolCall: { tool: data.tool, args: data.args } }
-                    : m
-                )
-              );
-            }
-
-            // Handle Text Streaming Chunks
-            if (data.text) {
-              accumulatedText += data.text;
-              setMessages((prev) =>
-                prev.map((m) =>
-                  m.id === assistantMsgId ? { ...m, text: accumulatedText } : m
-                )
-              );
-            }
-
-            // Handle Stream Finished
-            if (data.done) {
-              setActiveTool(null);
-            }
-
-            // Handle Stream Error
-            if (data.error) {
-              accumulatedText += `\n[Notice: ${data.error}]`;
-              setMessages((prev) =>
-                prev.map((m) =>
-                  m.id === assistantMsgId ? { ...m, text: accumulatedText } : m
-                )
-              );
-            }
-          } catch {
-            // Ignore non-json lines
-          }
+        buffer += done ? decoder.decode() : decoder.decode(value, { stream: true });
+        let eventBoundary = buffer.search(/\r?\n\r?\n/);
+        while (eventBoundary !== -1) {
+          const event = buffer.slice(0, eventBoundary);
+          const separator = buffer.slice(eventBoundary).match(/^\r?\n\r?\n/)?.[0] || "\n\n";
+          buffer = buffer.slice(eventBoundary + separator.length);
+          handleEvent(event);
+          eventBoundary = buffer.search(/\r?\n\r?\n/);
+        }
+        if (done) {
+          if (buffer.trim()) handleEvent(buffer);
+          break;
         }
       }
-    } catch (err: any) {
-      console.error("[AGENT ERROR] SSE Chat streaming error:", err);
+    } catch (err: unknown) {
+      console.error("[AGENT ERROR] SSE Chat streaming error:", err instanceof Error ? err.message : String(err));
       setMessages((prev) =>
         prev.map((m) =>
           m.id === assistantMsgId
@@ -250,6 +319,10 @@ export default function AiAssistantWidget() {
     } finally {
       setIsStreaming(false);
       setActiveTool(null);
+      setTurnstileToken("");
+      if (turnstileWidgetIdRef.current && window.turnstile) {
+        window.turnstile.reset(turnstileWidgetIdRef.current);
+      }
     }
   };
 
@@ -335,7 +408,7 @@ export default function AiAssistantWidget() {
                   <span className="inline-block w-2 h-2 rounded-full bg-[#10b981]"></span>
                 </div>
                 <p className="text-[11px] font-medium text-[#141416]/60 flex items-center gap-1">
-                  <span>Groq & Gemini Realtime</span>
+                  <span>AI assistant</span>
                   <span>•</span>
                   <span className="text-[#059669] font-semibold">Active</span>
                 </p>
@@ -388,20 +461,9 @@ export default function AiAssistantWidget() {
               >
                 {/* Tool Calling Status Pill */}
                 {msg.toolCall && (
-                  <div className="mb-1.5 px-3 py-1 bg-[#10b981]/10 border border-[#10b981]/20 rounded-full flex items-center gap-1.5 text-[11px] font-medium text-[#047857] shadow-xs">
-                    {msg.toolCall.tool === "capture_lead" ? (
-                      <>
-                        <CheckCircle2 size={12} className="text-[#059669]" />
-                        <span>Lead captured & alerted Anthic via Telegram & Email</span>
-                      </>
-                    ) : msg.toolCall.tool === "book_meeting" ? (
-                      <>
-                        <Calendar size={12} className="text-[#059669]" />
-                        <span>Cal.com meeting link generated</span>
-                      </>
-                    ) : (
-                      <span>Executing {msg.toolCall.tool}...</span>
-                    )}
+                  <div className="mb-1.5 px-3 py-1 bg-[#2250F4]/10 border border-[#2250F4]/20 rounded-full flex items-center gap-1.5 text-[11px] font-medium text-[#2250F4] shadow-xs">
+                    {msg.toolCall.tool === "book_meeting" ? <Calendar size={12} /> : <Sparkles size={12} />}
+                    <span>{msg.toolCall.tool === "capture_lead" ? "Processing contact request…" : "Preparing meeting details…"}</span>
                   </div>
                 )}
 
@@ -525,6 +587,12 @@ export default function AiAssistantWidget() {
 
           {/* Chat Input Bar */}
           <div className="p-3 bg-white border-t border-[#141416]/10 shrink-0">
+            {TURNSTILE_SITE_KEY && (
+              <div className="mb-2">
+                <div ref={turnstileContainerRef} />
+                {turnstileMessage && <p className="text-xs text-rose-600 mt-1">{turnstileMessage}</p>}
+              </div>
+            )}
             <form
               onSubmit={(e) => {
                 e.preventDefault();
